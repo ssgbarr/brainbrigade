@@ -1,6 +1,6 @@
 import { useEffect, useMemo, type CSSProperties } from 'react';
-import { RotateCcw, Share2, Sparkles, X } from 'lucide-react';
-import type { GameResult, Progress, RewardSummary } from '../types';
+import { RotateCcw, Share2, Sparkles, Target, X } from 'lucide-react';
+import type { ChallengeTarget, GameResult, Progress, RewardSummary } from '../types';
 import { BADGE_BY_ID, DIFFICULTY_LABELS, GAME_BY_ID } from '../data/games';
 import { levelInfo } from '../lib/progress';
 import { BadgeIcon, GameIcon } from './ui';
@@ -57,6 +57,7 @@ export function ResultModal({
   result,
   reward,
   isDaily,
+  challenge,
   progress,
   onClose,
   onPlayAgain,
@@ -67,6 +68,7 @@ export function ResultModal({
   result: GameResult;
   reward: RewardSummary;
   isDaily: boolean;
+  challenge?: ChallengeTarget;
   progress: Progress;
   onClose: () => void;
   onPlayAgain: () => void;
@@ -81,6 +83,13 @@ export function ResultModal({
   const headline = accuracy >= 70 ? praisePair[0] : accuracy >= 40 ? praisePair[1] : 'Good effort';
   const levelUp = reward.levelAfter > reward.levelBefore;
   const missionReady = reward.missionsCompleted.length > 0;
+  const challengeOutcome = challenge
+    ? result.score > challenge.targetScore
+      ? 'won'
+      : result.score === challenge.targetScore
+        ? 'tied'
+        : 'lost'
+    : null;
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -103,7 +112,7 @@ export function ResultModal({
             <GameIcon id={result.gameId} size={28} />
           </span>
           <span className="eyebrow">
-            {meta.name} · {isDaily ? 'Daily challenge' : `${DIFFICULTY_LABELS[result.difficulty]} session`}
+            {meta.name} · {challenge ? `Challenge · ${DIFFICULTY_LABELS[result.difficulty]}` : isDaily ? 'Daily challenge' : `${DIFFICULTY_LABELS[result.difficulty]} session`}
           </span>
           <h2 id="result-title">
             {headline}, {firstName}!
@@ -132,6 +141,29 @@ export function ResultModal({
             <strong>+{reward.xpEarned}</strong>
           </div>
         </div>
+
+        {challenge && challengeOutcome && (
+          <div className={`result-challenge is-${challengeOutcome}`}>
+            <Target size={18} />
+            <span>
+              {challengeOutcome === 'won' && (
+                <>
+                  <strong>Challenge won!</strong> You beat {challenge.senderName}’s {challenge.targetScore.toLocaleString()} pts.
+                </>
+              )}
+              {challengeOutcome === 'tied' && (
+                <>
+                  <strong>Dead heat!</strong> You matched {challenge.senderName} at {challenge.targetScore.toLocaleString()} pts.
+                </>
+              )}
+              {challengeOutcome === 'lost' && (
+                <>
+                  <strong>So close!</strong> {challenge.senderName} scored {challenge.targetScore.toLocaleString()} pts. Try again to beat it.
+                </>
+              )}
+            </span>
+          </div>
+        )}
 
         {reward.dailyBonus > 0 && (
           <div className="result-bonus">

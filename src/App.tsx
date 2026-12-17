@@ -13,6 +13,7 @@ import { StartGameModal } from './components/StartGameModal';
 import { useSquad } from './hooks/useSquad';
 import type {
   AvatarId,
+  ChallengeTarget,
   Difficulty,
   GameId,
   GameResult,
@@ -23,7 +24,7 @@ import type {
   SoloResultState,
   View,
 } from './types';
-import { BADGE_BY_ID, DIFFICULTY_LABELS, GAME_BY_ID, type MissionDef } from './data/games';
+import { BADGE_BY_ID, DIFFICULTIES, DIFFICULTY_LABELS, GAME_BY_ID, GAME_IDS, type MissionDef } from './data/games';
 import {
   applyGameResult,
   claimMission,
@@ -45,6 +46,7 @@ interface SoloSession {
   difficulty: Difficulty;
   seed: number;
   isDaily: boolean;
+  challenge?: ChallengeTarget;
 }
 
 interface ToastState {
@@ -67,6 +69,62 @@ function readRoomCodeFromUrl(): string {
   if (typeof window === 'undefined') return '';
   const raw = new URLSearchParams(window.location.search).get('room') ?? '';
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+}
+
+const CHALLENGE_URL_KEYS = ['challenge', 'result', 'game', 'difficulty', 'score', 'accuracy', 'name', 'daily', 'seed'];
+
+function readChallengeFromUrl(): ChallengeTarget | null {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(window.location.search);
+  const isGameId = (value: string | null): value is GameId => Boolean(value) && GAME_IDS.includes(value as GameId);
+  const challengeParam = (params.get('challenge') ?? '').trim().toLowerCase();
+  const resultParam = (params.get('result') ?? '').trim().toLowerCase();
+  let gameId: GameId | null = null;
+  if (isGameId(challengeParam)) gameId = challengeParam;
+  else if (challengeParam === 'daily' && isGameId(params.get('game'))) gameId = params.get('game') as GameId;
+  else if (isGameId(resultParam)) gameId = resultParam;
+  if (!gameId) return null;
+
+  const scoreRaw = params.get('score');
+  if (scoreRaw === null || scoreRaw.trim() === '') return null;
+  const scoreValue = Number(scoreRaw);
+  if (!Number.isFinite(scoreValue)) return null;
+
+  const difficultyRaw = (params.get('difficulty') ?? '').trim().toLowerCase();
+  const difficulty: Difficulty = DIFFICULTIES.includes(difficultyRaw as Difficulty)
+    ? (difficultyRaw as Difficulty)
+    : 'normal';
+
+  const seedRaw = params.get('seed');
+  const parsedSeed = seedRaw !== null && seedRaw.trim() !== '' ? Number(seedRaw) : NaN;
+  const seed = Number.isFinite(parsedSeed) && parsedSeed >= 0 ? Math.floor(parsedSeed) >>> 0 : randomSeed();
+
+  const accuracyRaw = params.get('accuracy');
+  const parsedAccuracy = accuracyRaw !== null && accuracyRaw.trim() !== '' ? Number(accuracyRaw) : NaN;
+  const senderName = (params.get('name') ?? '').replace(/\s+/g, ' ').trim().slice(0, 18) || 'A friend';
+
+  return {
+    gameId,
+    difficulty,
+    seed,
+    targetScore: Math.min(999_999, Math.max(0, Math.round(scoreValue))),
+    senderName,
+    accuracy: Number.isFinite(parsedAccuracy) ? Math.min(100, Math.max(0, Math.round(parsedAccuracy))) : undefined,
+    daily: params.get('daily') === '1' || params.get('daily') === 'true',
+  };
+}
+
+function clearChallengeParamsFromUrl(): void {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  let changed = false;
+  for (const key of CHALLENGE_URL_KEYS) {
+    if (url.searchParams.has(key)) {
+      url.searchParams.delete(key);
+      changed = true;
+    }
+  }
+  if (changed) window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
 }
 
 function makeSoloShare(
@@ -106,9 +164,12 @@ export default function App() {
   const [soloSession, setSoloSession] = useState<SoloSession | null>(null);
   const [pickerGame, setPickerGame] = useState<GameId | null>(null);
   const [lastDifficulty, setLastDifficulty] = useState<Difficulty>('normal');
-  const [lastResult, setLastResult] = useState<(SoloResultState & { playerName: string; seed: number }) | null>(null);
+  const [lastResult, setLastResult] = useState<
+    (SoloResultState & { playerName: string; seed: number; challenge?: ChallengeTarget }) | null
+  >(null);
   const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
-  const [pendingInvite, setPendingInvite] = useState<string>(() => readRoomCodeFromUrl());
+  const [pendingChallenge, setPendingChallenge] = useState<ChallengeTarget | null>(() => readChallengeFromUrl());
+  const [pendingInvite, setPendingInvite] = useState<string>(() => (readChallengeFromUrl() ? '' : readRoomCodeFromUrl()));
   const [toast, setToast] = useState<ToastState | null>(null);
   const [teamRewards, setTeamRewards] = useState<Record<string, RewardSummary>>({});
   const [submittedRounds, setSubmittedRounds] = useState<Record<string, { score: number; accuracy: number }>>({});
@@ -118,6 +179,7 @@ export default function App() {
   const toastTimerRef = useRef<number | null>(null);
   const sessionCounterRef = useRef(0);
   const inviteTriedRef = useRef(false);
+  const challengeTriedRef = useRef(false);
 
   const commitProgress = useCallback((next: Progress) => {
     progressRef.current = next;
@@ -225,6 +287,32 @@ export default function App() {
     startSolo(dailyGameId(todayKey()), 'normal', true);
   }, [startSolo]);
 
+  const startChallenge = useCallback((target: ChallengeTarget) => {
+    sessionCounterRef.current += 1;
+    setLastResult(null);
+    setPickerGame(null);
+    setLastDifficulty(target.difficulty);
+    setSoloSession({
+      key: `challenge-${target.gameId}-${sessionCounterRef.current}`,
+      gameId: target.gameId,
+      difficulty: target.difficulty,
+      seed: target.seed,
+      isDaily: false,
+      challenge: target,
+    });
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  /* Start a challenge link once the profile is ready. */
+  useEffect(() => {
+    if (!profile || !pendingChallenge || challengeTriedRef.current) return;
+    challengeTriedRef.current = true;
+    const target = pendingChallenge;
+    setPendingChallenge(null);
+    clearChallengeParamsFromUrl();
+    startChallenge(target);
+  }, [profile, pendingChallenge, startChallenge]);
+
   const handleOnboard = (name: string, avatar: AvatarId) => {
     const nextProfile = createProfile(name, avatar);
     setProfile(nextProfile);
@@ -245,6 +333,7 @@ export default function App() {
       isDaily: soloSession.isDaily,
       playerName: profile?.name ?? 'Guest',
       seed: soloSession.seed,
+      challenge: soloSession.challenge,
     });
     setSoloSession(null);
   };
@@ -329,6 +418,7 @@ export default function App() {
         seed={soloSession.seed}
         mode="solo"
         isDaily={soloSession.isDaily}
+        challengeTarget={soloSession.challenge}
         onComplete={handleSoloComplete}
         onExit={handleSoloExit}
       />
@@ -402,12 +492,14 @@ export default function App() {
           result={lastResult.result}
           reward={lastResult.reward}
           isDaily={lastResult.isDaily}
+          challenge={lastResult.challenge}
           progress={progress}
           onClose={() => setLastResult(null)}
           onPlayAgain={() => {
-            const gameId = lastResult.result.gameId;
+            const finished = lastResult;
             setLastResult(null);
-            startSolo(gameId, lastResult.result.difficulty, false);
+            if (finished.challenge) startChallenge(finished.challenge);
+            else startSolo(finished.result.gameId, finished.result.difficulty, false);
           }}
           onShare={() => setSharePayload(makeSoloShare(lastResult.result, lastResult.reward, lastResult.isDaily, lastResult.playerName, lastResult.seed))}
           onGoRewards={() => {

@@ -178,6 +178,39 @@
   flex: none;
 }
 
+.result-challenge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--lime-soft);
+  color: #36490d;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.result-challenge svg {
+  flex: none;
+}
+
+.result-challenge strong {
+  font-weight: 800;
+}
+
+.result-challenge.is-tied {
+  background: #fff0c2;
+  color: #5a3b00;
+}
+
+.result-challenge.is-lost {
+  background: #ffe4da;
+  color: #5a2412;
+}
+
 .result-xp-card {
   display: flex;
   flex-direction: column;

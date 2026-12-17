@@ -81,6 +81,16 @@ export interface SharePayload {
   challengeUrl?: string;
 }
 
+export interface ChallengeTarget {
+  gameId: GameId;
+  difficulty: Difficulty;
+  seed: number;
+  targetScore: number;
+  senderName: string;
+  accuracy?: number;
+  daily?: boolean;
+}
+
 export interface RoundScore {
   score: number;
   accuracy: number;

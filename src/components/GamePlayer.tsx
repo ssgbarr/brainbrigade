@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import { ArrowLeft, Check, Lightbulb, Users, X } from 'lucide-react';
+import { ArrowLeft, Check, Lightbulb, Target, Users, X } from 'lucide-react';
 import type {
+  ChallengeTarget,
   ColorKey,
   Difficulty,
   FocusChallenge,
@@ -17,7 +18,7 @@ import type {
 import { DIFFICULTY_LABELS, GAME_BY_ID } from '../data/games';
 import { buildChallenge } from '../lib/gameEngine';
 
-type Scope = 'solo' | 'team' | 'daily';
+type Scope = 'solo' | 'team' | 'daily' | 'challenge';
 
 interface GamePlayerProps {
   gameId: GameId;
@@ -26,6 +27,7 @@ interface GamePlayerProps {
   mode: 'solo' | 'team';
   isDaily?: boolean;
   teamName?: string;
+  challengeTarget?: ChallengeTarget;
   onComplete: (result: GameResult) => void;
   onExit?: () => void;
 }
@@ -39,11 +41,21 @@ const INSTRUCTIONS: Record<GameId, string> = {
   words: 'Memorize the words. Then type every word you remember before time runs out.',
 };
 
-export function GamePlayer({ gameId, difficulty, seed, mode, isDaily = false, teamName, onComplete, onExit }: GamePlayerProps) {
+export function GamePlayer({
+  gameId,
+  difficulty,
+  seed,
+  mode,
+  isDaily = false,
+  teamName,
+  challengeTarget,
+  onComplete,
+  onExit,
+}: GamePlayerProps) {
   const meta = GAME_BY_ID[gameId];
   const challenge = useMemo(() => buildChallenge(gameId, seed, difficulty), [gameId, seed, difficulty]);
   const startedAtRef = useRef(Date.now());
-  const scope: Scope = isDaily && mode === 'solo' ? 'daily' : mode;
+  const scope: Scope = challengeTarget ? 'challenge' : isDaily && mode === 'solo' ? 'daily' : mode;
 
   const finish = (score: number, correct: number, total: number) => {
     onComplete({
@@ -76,10 +88,23 @@ export function GamePlayer({ gameId, difficulty, seed, mode, isDaily = false, te
           </span>
         )}
         <span className="game-top-title">
-          {meta.skill} <span aria-hidden="true">·</span> {scope === 'daily' ? 'Daily challenge' : scope === 'team' ? 'Live round' : 'Solo'}
+          {meta.skill} <span aria-hidden="true">·</span>{' '}
+          {scope === 'daily' ? 'Daily challenge' : scope === 'team' ? 'Live round' : scope === 'challenge' ? 'Challenge' : 'Solo'}
         </span>
         <span className="game-top-spacer" aria-hidden="true" />
       </header>
+
+      {challengeTarget && (
+        <div className="challenge-banner" role="status">
+          <span className="challenge-banner-label">
+            <Target size={16} />
+            {challengeTarget.daily ? 'Daily challenge from' : 'Challenge from'} <strong>{challengeTarget.senderName}</strong>
+          </span>
+          <span className="challenge-banner-goal">
+            Beat <strong>{challengeTarget.targetScore.toLocaleString()} pts</strong>
+          </span>
+        </div>
+      )}
 
       <main className="game-main">
         {challenge.gameId === 'memory' && (
@@ -139,7 +164,7 @@ function StageHeader({
       <div className="stage-head-row">
         <div className="stage-title">
           <span className="eyebrow">
-            {meta.skill} · {scope === 'daily' ? 'Daily challenge · Normal' : scope === 'team' ? `Squad round · ${DIFFICULTY_LABELS[difficulty]}` : `${DIFFICULTY_LABELS[difficulty]} session`}
+            {meta.skill} · {scope === 'daily' ? 'Daily challenge · Normal' : scope === 'team' ? `Squad round · ${DIFFICULTY_LABELS[difficulty]}` : scope === 'challenge' ? `Challenge · ${DIFFICULTY_LABELS[difficulty]}` : `${DIFFICULTY_LABELS[difficulty]} session`}
           </span>
           <h1>{meta.name}</h1>
           <p>{instruction}</p>
