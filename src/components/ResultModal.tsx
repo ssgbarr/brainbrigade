@@ -1,7 +1,7 @@
-import { useEffect, useMemo, type CSSProperties } from 'react';
-import { RotateCcw, Share2, Sparkles, Target, X } from 'lucide-react';
-import type { ChallengeTarget, GameResult, Progress, RewardSummary } from '../types';
-import { BADGE_BY_ID, DIFFICULTY_LABELS, GAME_BY_ID } from '../data/games';
+import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
+import { ArrowRight, Check, RotateCcw, Share2, Sparkles, Target, X } from 'lucide-react';
+import type { AvatarId, ChallengeTarget, GameResult, Progress, RewardSummary } from '../types';
+import { AVATARS, BADGE_BY_ID, DIFFICULTY_LABELS, GAME_BY_ID } from '../data/games';
 import { levelInfo } from '../lib/progress';
 import { BadgeIcon, GameIcon } from './ui';
 
@@ -59,6 +59,8 @@ export function ResultModal({
   isDaily,
   challenge,
   progress,
+  needsProfile = false,
+  onSaveProfile,
   onClose,
   onPlayAgain,
   onShare,
@@ -70,11 +72,15 @@ export function ResultModal({
   isDaily: boolean;
   challenge?: ChallengeTarget;
   progress: Progress;
+  needsProfile?: boolean;
+  onSaveProfile?: (name: string, avatar: AvatarId) => void;
   onClose: () => void;
   onPlayAgain: () => void;
   onShare: () => void;
   onGoRewards: () => void;
 }) {
+  const [profileName, setProfileName] = useState('');
+  const [profileAvatar, setProfileAvatar] = useState<AvatarId>('fox');
   const meta = GAME_BY_ID[result.gameId];
   const level = levelInfo(progress.xp);
   const accuracy = result.total > 0 ? Math.round((result.correct / result.total) * 100) : 0;
@@ -90,6 +96,12 @@ export function ResultModal({
         ? 'tied'
         : 'lost'
     : null;
+  const showProfilePrompt = needsProfile && Boolean(onSaveProfile);
+
+  const saveProfile = (event: FormEvent) => {
+    event.preventDefault();
+    onSaveProfile?.(profileName.trim() || 'Guest', profileAvatar);
+  };
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -165,6 +177,59 @@ export function ResultModal({
           </div>
         )}
 
+        {showProfilePrompt && (
+          <form className="result-profile" onSubmit={saveProfile}>
+            <div className="result-profile-head">
+              <span className="result-profile-icon" aria-hidden="true">
+                <Sparkles size={16} />
+              </span>
+              <div>
+                <strong>Save your progress</strong>
+                <p>Pick a name and avatar to keep your XP, badges and streak.</p>
+              </div>
+            </div>
+            <label className="field-label" htmlFor="result-profile-name">
+              Display name
+            </label>
+            <input
+              id="result-profile-name"
+              className="text-input"
+              value={profileName}
+              onChange={(event) => setProfileName(event.target.value)}
+              maxLength={18}
+              placeholder="e.g. Maya"
+              autoComplete="nickname"
+            />
+            <div className="avatar-picker result-profile-avatars" role="radiogroup" aria-label="Pick an avatar">
+              {AVATARS.map((option) => {
+                const selected = profileAvatar === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    aria-label={option.label}
+                    className={`avatar-choice ${selected ? 'is-selected' : ''}`}
+                    style={{ background: option.bg }}
+                    onClick={() => setProfileAvatar(option.id)}
+                  >
+                    <span aria-hidden="true">{option.emoji}</span>
+                    {selected && (
+                      <span className="avatar-check" aria-hidden="true">
+                        <Check size={11} strokeWidth={3.4} />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <button type="submit" className="btn btn-primary btn-lg btn-full result-profile-submit">
+              Save my profile <ArrowRight size={18} />
+            </button>
+          </form>
+        )}
+
         {reward.dailyBonus > 0 && (
           <div className="result-bonus">
             <Sparkles size={16} /> Daily challenge bonus included: +{reward.dailyBonus} XP
@@ -216,7 +281,7 @@ export function ResultModal({
           </div>
         )}
 
-        {missionReady && (
+        {missionReady && !showProfilePrompt && (
           <button type="button" className="result-mission-link" onClick={onGoRewards}>
             <Sparkles size={16} /> Daily mission complete. Claim your bonus XP in Rewards.
           </button>

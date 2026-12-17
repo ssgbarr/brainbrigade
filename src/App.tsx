@@ -49,6 +49,17 @@ interface SoloSession {
   challenge?: ChallengeTarget;
 }
 
+function makeChallengeSession(target: ChallengeTarget, suffix: string | number): SoloSession {
+  return {
+    key: `challenge-${target.gameId}-${suffix}`,
+    gameId: target.gameId,
+    difficulty: target.difficulty,
+    seed: target.seed,
+    isDaily: false,
+    challenge: target,
+  };
+}
+
 interface ToastState {
   id: number;
   title: string;
@@ -161,14 +172,16 @@ export default function App() {
   const [profile, setProfile] = useState<Profile | null>(() => loadProfile());
   const [progress, setProgress] = useState<Progress>(() => loadProgress());
   const [view, setView] = useState<View>('home');
-  const [soloSession, setSoloSession] = useState<SoloSession | null>(null);
+  const [soloSession, setSoloSession] = useState<SoloSession | null>(() => {
+    const target = readChallengeFromUrl();
+    return target ? makeChallengeSession(target, 'initial') : null;
+  });
   const [pickerGame, setPickerGame] = useState<GameId | null>(null);
-  const [lastDifficulty, setLastDifficulty] = useState<Difficulty>('normal');
+  const [lastDifficulty, setLastDifficulty] = useState<Difficulty>(() => readChallengeFromUrl()?.difficulty ?? 'normal');
   const [lastResult, setLastResult] = useState<
     (SoloResultState & { playerName: string; seed: number; challenge?: ChallengeTarget }) | null
   >(null);
   const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
-  const [pendingChallenge, setPendingChallenge] = useState<ChallengeTarget | null>(() => readChallengeFromUrl());
   const [pendingInvite, setPendingInvite] = useState<string>(() => (readChallengeFromUrl() ? '' : readRoomCodeFromUrl()));
   const [toast, setToast] = useState<ToastState | null>(null);
   const [teamRewards, setTeamRewards] = useState<Record<string, RewardSummary>>({});
@@ -179,7 +192,6 @@ export default function App() {
   const toastTimerRef = useRef<number | null>(null);
   const sessionCounterRef = useRef(0);
   const inviteTriedRef = useRef(false);
-  const challengeTriedRef = useRef(false);
 
   const commitProgress = useCallback((next: Progress) => {
     progressRef.current = next;
@@ -292,26 +304,14 @@ export default function App() {
     setLastResult(null);
     setPickerGame(null);
     setLastDifficulty(target.difficulty);
-    setSoloSession({
-      key: `challenge-${target.gameId}-${sessionCounterRef.current}`,
-      gameId: target.gameId,
-      difficulty: target.difficulty,
-      seed: target.seed,
-      isDaily: false,
-      challenge: target,
-    });
+    setSoloSession(makeChallengeSession(target, sessionCounterRef.current));
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
-  /* Start a challenge link once the profile is ready. */
+  /* Remove challenge details from the address bar once the puzzle has started. */
   useEffect(() => {
-    if (!profile || !pendingChallenge || challengeTriedRef.current) return;
-    challengeTriedRef.current = true;
-    const target = pendingChallenge;
-    setPendingChallenge(null);
-    clearChallengeParamsFromUrl();
-    startChallenge(target);
-  }, [profile, pendingChallenge, startChallenge]);
+    if (soloSession?.challenge) clearChallengeParamsFromUrl();
+  }, [soloSession]);
 
   const handleOnboard = (name: string, avatar: AvatarId) => {
     const nextProfile = createProfile(name, avatar);
@@ -319,6 +319,17 @@ export default function App() {
     showToast(
       nextProfile.name === 'Guest' ? 'Welcome, Guest!' : `Welcome to the brigade, ${nextProfile.name}!`,
       'Your daily missions are ready.',
+      'celebrate',
+    );
+  };
+
+  const handleSaveGuestProfile = (name: string, avatar: AvatarId) => {
+    const nextProfile = createProfile(name, avatar);
+    setProfile(nextProfile);
+    setLastResult((current) => (current ? { ...current, playerName: nextProfile.name } : current));
+    showToast(
+      nextProfile.name === 'Guest' ? 'Progress saved, Guest!' : `Progress saved, ${nextProfile.name}!`,
+      'Your XP, badges and streak stay on this device.',
       'celebrate',
     );
   };
@@ -400,13 +411,10 @@ export default function App() {
     });
   };
 
-  if (!profile) {
-    return <Onboarding onDone={handleOnboard} />;
-  }
-
-  const activeRound = squad.room?.round?.status === 'playing' ? squad.room.round : null;
-  const hasMyRoundScore = activeRound ? Boolean(squad.room?.round?.scores[profile.id] ?? submittedRounds[activeRound.id]) : false;
-  const showTeamGame = Boolean(activeRound && !hasMyRoundScore);
+  const activeRound = profile && squad.room?.round?.status === 'playing' ? squad.room.round : null;
+  const hasMyRoundScore =
+    activeRound && profile ? Boolean(squad.room?.round?.scores[profile.id] ?? submittedRounds[activeRound.id]) : false;
+  const showTeamGame = Boolean(activeRound && profile && !hasMyRoundScore);
 
   let content: ReactNode;
   if (soloSession) {
@@ -423,6 +431,8 @@ export default function App() {
         onExit={handleSoloExit}
       />
     );
+  } else if (!profile) {
+    content = <Onboarding onDone={handleOnboard} />;
   } else if (showTeamGame && activeRound) {
     content = (
       <GamePlayer
@@ -488,12 +498,14 @@ export default function App() {
 
       {lastResult && (
         <ResultModal
-          playerName={lastResult.playerName}
+          playerName={profile?.name ?? lastResult.playerName}
           result={lastResult.result}
           reward={lastResult.reward}
           isDaily={lastResult.isDaily}
           challenge={lastResult.challenge}
           progress={progress}
+          needsProfile={!profile}
+          onSaveProfile={handleSaveGuestProfile}
           onClose={() => setLastResult(null)}
           onPlayAgain={() => {
             const finished = lastResult;
@@ -501,7 +513,11 @@ export default function App() {
             if (finished.challenge) startChallenge(finished.challenge);
             else startSolo(finished.result.gameId, finished.result.difficulty, false);
           }}
-          onShare={() => setSharePayload(makeSoloShare(lastResult.result, lastResult.reward, lastResult.isDaily, lastResult.playerName, lastResult.seed))}
+          onShare={() =>
+            setSharePayload(
+              makeSoloShare(lastResult.result, lastResult.reward, lastResult.isDaily, profile?.name ?? lastResult.playerName, lastResult.seed),
+            )
+          }
           onGoRewards={() => {
             setLastResult(null);
             navigate('rewards');

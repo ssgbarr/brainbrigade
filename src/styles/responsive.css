@@ -489,6 +489,20 @@
     border-radius: 26px;
   }
 
+  .result-profile {
+    padding: 12px;
+  }
+
+  .result-profile .avatar-picker {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .result-profile .avatar-choice {
+    border-radius: 12px;
+    font-size: 20px;
+  }
+
   .result-actions {
     flex-direction: column;
   }

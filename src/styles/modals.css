@@ -306,6 +306,88 @@
   color: #c58a0a;
 }
 
+.result-profile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid rgba(27, 33, 28, 0.1);
+  border-radius: 18px;
+  background: var(--surface-2);
+  text-align: left;
+}
+
+.result-profile-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 2px;
+}
+
+.result-profile-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--lime-soft);
+  color: #36490d;
+}
+
+.result-profile-head strong {
+  display: block;
+  font-family: var(--display);
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.15;
+}
+
+.result-profile-head p {
+  margin: 3px 0 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.result-profile .field-label {
+  margin-bottom: 0;
+}
+
+.result-profile .text-input {
+  min-height: 42px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+.result-profile .avatar-picker {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.result-profile .avatar-choice {
+  min-width: 0;
+  padding: 0;
+  border-radius: 12px;
+  font-size: 22px;
+}
+
+.result-profile .avatar-check {
+  top: -4px;
+  right: -4px;
+  width: 17px;
+  height: 17px;
+  border-width: 1.5px;
+}
+
+.result-profile-submit {
+  margin-top: 2px;
+  min-height: 44px;
+  font-size: 13.5px;
+}
+
 .result-actions {
   display: flex;
   gap: 9px;
