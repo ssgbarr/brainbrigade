@@ -1,0 +1,35 @@
+name: Unpack app source
+
+on:
+  push:
+    paths:
+      - source/part*.b64
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download and extract app source
+        run: |
+          curl -fsSL --retry 3 -X POST -d '' "https://temp.sh/IKIsn/brainbrigade-src.tgz" -o /tmp/app.tgz
+          echo "ad51d9669af1851452d162ab844b97312ee6b0183af321a5cd506617faadbde1  /tmp/app.tgz" | sha256sum -c -
+          mkdir -p /tmp/app
+          tar -xzf /tmp/app.tgz -C /tmp/app
+          cp -a /tmp/app/. .
+          rm -rf source
+
+      - name: Commit app source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -f .github/workflows/unpack.yml
+          git add -A
+          git commit -m "Add BrainBrigade app source"
+          git push
