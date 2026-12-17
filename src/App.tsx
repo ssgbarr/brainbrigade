@@ -38,7 +38,7 @@ import {
   todayKey,
 } from './lib/progress';
 import { dailyGameId, dailySeed, randomSeed } from './lib/gameEngine';
-import { appUrl } from './lib/share';
+import { appUrl, copyText } from './lib/share';
 
 interface SoloSession {
   key: string;
@@ -136,6 +136,36 @@ function clearChallengeParamsFromUrl(): void {
     }
   }
   if (changed) window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+}
+
+function makeRematchShare(
+  result: GameResult,
+  challenge: ChallengeTarget,
+  playerName: string,
+): SharePayload {
+  const meta = GAME_BY_ID[challenge.gameId];
+  const accuracy = result.total > 0 ? Math.round((result.correct / result.total) * 100) : 0;
+  const difficultyLabel = DIFFICULTY_LABELS[challenge.difficulty];
+  const rematchUrl = appUrl({
+    challenge: challenge.gameId,
+    difficulty: challenge.difficulty,
+    score: result.score,
+    accuracy,
+    name: playerName,
+    daily: challenge.daily || undefined,
+    seed: challenge.seed,
+  });
+  const senderFirstName = challenge.senderName.trim().split(/\s+/)[0] || 'friend';
+  return {
+    eyebrow: `${meta.name} · Rematch · ${difficultyLabel}`,
+    title: 'Challenge back!',
+    score: `${result.score.toLocaleString()} pts`,
+    subtitle: `${playerName} · Same puzzle · ${difficultyLabel}`,
+    caption: `${playerName} scored ${result.score.toLocaleString()} points on the same ${meta.name} puzzle. Beat that score, ${senderFirstName}!`,
+    accent: meta.accent,
+    url: rematchUrl,
+    challengeUrl: rematchUrl,
+  };
 }
 
 function makeSoloShare(
@@ -366,6 +396,33 @@ export default function App() {
     setSoloSession(null);
   };
 
+  const handleChallengeBack = async () => {
+    if (!lastResult?.challenge) return;
+    const challenge = lastResult.challenge;
+    const payload = makeRematchShare(lastResult.result, challenge, profile?.name ?? lastResult.playerName);
+    const rematchUrl = payload.challengeUrl ?? payload.url ?? appUrl();
+    const senderName = challenge.senderName;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: `${payload.title} · ${GAME_BY_ID[challenge.gameId].name} · BrainBrigade`,
+          text: payload.caption,
+          url: rematchUrl,
+        });
+        showToast('Rematch sent!', `${senderName} can play the same puzzle.`, 'celebrate');
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+      }
+    }
+    const ok = await copyText(`${payload.caption}\n${rematchUrl}`);
+    if (ok) {
+      showToast('Rematch link copied!', `Send it to ${senderName} to play the same puzzle.`, 'celebrate');
+      return;
+    }
+    setSharePayload(payload);
+  };
+
   const handleLeftRoom = () => {
     setPendingInvite('');
     inviteTriedRef.current = true;
@@ -512,6 +569,9 @@ export default function App() {
             setLastResult(null);
             if (finished.challenge) startChallenge(finished.challenge);
             else startSolo(finished.result.gameId, finished.result.difficulty, false);
+          }}
+          onChallengeBack={() => {
+            void handleChallengeBack();
           }}
           onShare={() =>
             setSharePayload(

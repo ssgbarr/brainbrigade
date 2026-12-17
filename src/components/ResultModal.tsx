@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
-import { ArrowRight, Check, RotateCcw, Share2, Sparkles, Target, X } from 'lucide-react';
+import { ArrowRight, Check, RotateCcw, Send, Share2, Sparkles, Target, X } from 'lucide-react';
 import type { AvatarId, ChallengeTarget, GameResult, Progress, RewardSummary } from '../types';
 import { AVATARS, BADGE_BY_ID, DIFFICULTY_LABELS, GAME_BY_ID } from '../data/games';
 import { levelInfo } from '../lib/progress';
@@ -64,6 +64,7 @@ export function ResultModal({
   onClose,
   onPlayAgain,
   onShare,
+  onChallengeBack,
   onGoRewards,
 }: {
   playerName: string;
@@ -77,6 +78,7 @@ export function ResultModal({
   onClose: () => void;
   onPlayAgain: () => void;
   onShare: () => void;
+  onChallengeBack?: () => void;
   onGoRewards: () => void;
 }) {
   const [profileName, setProfileName] = useState('');
@@ -287,8 +289,17 @@ export function ResultModal({
           </button>
         )}
 
+        {challenge && onChallengeBack && (
+          <div className="result-rematch">
+            <button type="button" className="btn btn-primary btn-lg btn-full" onClick={onChallengeBack}>
+              <Send size={18} /> Challenge back
+            </button>
+            <small>Send {challenge.senderName} the same game, difficulty and puzzle.</small>
+          </div>
+        )}
+
         <div className="result-actions">
-          <button type="button" className="btn btn-primary btn-lg" onClick={onShare}>
+          <button type="button" className={`btn ${challenge && onChallengeBack ? 'btn-outline' : 'btn-primary'} btn-lg`} onClick={onShare}>
             <Share2 size={18} /> Share result
           </button>
           <button type="button" className="btn btn-outline btn-lg" onClick={onPlayAgain}>

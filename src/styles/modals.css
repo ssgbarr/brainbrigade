@@ -388,6 +388,21 @@
   font-size: 13.5px;
 }
 
+.result-rematch {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.result-rematch small {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+}
+
 .result-actions {
   display: flex;
   gap: 9px;
