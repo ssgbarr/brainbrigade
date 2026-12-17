@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { buildPreview, getPreviewPng, injectPreviewHtml } from './preview.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -12,6 +13,7 @@ const isProd = process.env.NODE_ENV === 'production';
 const PORT = Number(process.env.PORT) || 3001;
 
 const app = express();
+app.set('trust proxy', 1);
 const httpServer = createServer(app);
 const io = new Server(httpServer, { serveClient: false });
 
@@ -470,8 +472,24 @@ cleanupTimer.unref();
 /* HTTP + frontend                                                     */
 /* ------------------------------------------------------------------ */
 
+const previewOptions = { getRoom: (code) => rooms.get(code) };
+
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, rooms: rooms.size });
+});
+
+app.get('/og.png', (req, res) => {
+  try {
+    const preview = buildPreview(req.query, previewOptions);
+    const png = getPreviewPng(preview);
+    res.set('Content-Type', 'image/png');
+    res.set('Content-Length', String(png.length));
+    res.set('Cache-Control', 'public, max-age=300, s-maxage=300');
+    res.end(png);
+  } catch (error) {
+    console.error('Preview image failed', error);
+    res.status(500).type('text/plain').send('Could not make the preview image.');
+  }
 });
 
 if (isProd) {
@@ -480,9 +498,15 @@ if (isProd) {
     console.error('dist/index.html is missing. Run "npm run build" first.');
     process.exit(1);
   }
-  app.use(express.static(dist));
+  const indexTemplate = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+  app.use(express.static(dist, { index: false }));
   app.get('*', (req, res) => {
-    res.sendFile(path.join(dist, 'index.html'));
+    const preview = buildPreview(req.query, previewOptions);
+    const origin = `${req.protocol}://${req.get('host')}`;
+    const html = injectPreviewHtml(indexTemplate, preview, { origin, url: req.originalUrl });
+    res.set('Content-Type', 'text/html; charset=utf-8');
+    res.set('Cache-Control', 'no-cache');
+    res.send(html);
   });
 } else {
   const { createServer: createViteServer } = await import('vite');

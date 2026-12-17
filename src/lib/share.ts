@@ -1,10 +1,51 @@
 import type { SharePayload } from '../types';
 
-export function appUrl(roomCode?: string | null): string {
+export interface ShareLinkOptions {
+  room?: string | null;
+  result?: string;
+  challenge?: string;
+  game?: string;
+  difficulty?: string;
+  score?: number;
+  accuracy?: number;
+  name?: string;
+  daily?: boolean;
+  seed?: number;
+  level?: number;
+  xp?: number;
+  streak?: number;
+  badges?: number;
+  sessions?: number;
+  team?: string;
+}
+
+export function appUrl(options?: string | ShareLinkOptions | null): string {
   const url = new URL(window.location.href);
   url.search = '';
   url.hash = '';
-  if (roomCode) url.searchParams.set('room', roomCode.toUpperCase());
+  const values: ShareLinkOptions = typeof options === 'string' ? { room: options } : options ?? {};
+  const params = new URLSearchParams();
+  const set = (key: string, value: string | number | null | undefined) => {
+    if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
+  };
+  if (values.room) params.set('room', values.room.toUpperCase());
+  set('result', values.result);
+  set('challenge', values.challenge);
+  set('game', values.game);
+  set('difficulty', values.difficulty);
+  set('score', values.score);
+  set('accuracy', values.accuracy);
+  set('name', values.name);
+  if (values.daily) params.set('daily', '1');
+  set('seed', values.seed);
+  set('level', values.level);
+  set('xp', values.xp);
+  set('streak', values.streak);
+  set('badges', values.badges);
+  set('sessions', values.sessions);
+  set('team', values.team);
+  const query = params.toString();
+  if (query) url.search = query;
   return url.toString();
 }
 

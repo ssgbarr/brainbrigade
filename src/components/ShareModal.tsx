@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { Check, Copy, Download, Loader2, Share2, X } from 'lucide-react';
+import { Check, Copy, Download, Loader2, Share2, Target, X } from 'lucide-react';
 import type { SharePayload } from '../types';
 import { accentTextColor, appUrl, copyText, downloadShareImage, shareText } from '../lib/share';
 import { Eyebrow } from './ui';
@@ -27,6 +27,12 @@ export function ShareModal({ payload, onClose }: { payload: SharePayload; onClos
   const handleCopy = async () => {
     const ok = await copyText(shareText(payload));
     setMessage(ok ? 'Caption and link copied. Paste it anywhere.' : 'Copy did not work in this browser. Select the caption above and copy it.');
+  };
+
+  const handleCopyChallenge = async () => {
+    if (!payload.challengeUrl) return;
+    const ok = await copyText(`${payload.caption}\n${payload.challengeUrl}`);
+    setMessage(ok ? 'Challenge link copied. Send it to a friend.' : 'Copy did not work in this browser. Select the caption above and copy it.');
   };
 
   const handleNativeShare = async () => {
@@ -110,6 +116,11 @@ export function ShareModal({ payload, onClose }: { payload: SharePayload; onClos
             >
               <Copy size={18} /> Copy caption and link
             </button>
+            {payload.challengeUrl && (
+              <button type="button" className="btn btn-outline btn-lg btn-full" onClick={handleCopyChallenge}>
+                <Target size={18} /> Copy challenge link
+              </button>
+            )}
             <button type="button" className="btn btn-outline btn-lg btn-full" onClick={handleDownload} disabled={busy}>
               {busy ? <Loader2 size={18} className="spin" /> : <Download size={18} />}
               {busy ? 'Making image…' : 'Download image card'}
@@ -121,7 +132,7 @@ export function ShareModal({ payload, onClose }: { payload: SharePayload; onClos
               <Check size={16} strokeWidth={2.8} /> {message}
             </div>
           )}
-          <p className="share-note">The image card is a square PNG. It works well on social posts and group chats.</p>
+          <p className="share-note">Links show a preview in chats. The image card is a square PNG. It works well on social posts and group chats.</p>
         </div>
       </div>
     </div>

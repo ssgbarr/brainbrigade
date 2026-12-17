@@ -78,6 +78,7 @@ export interface SharePayload {
   caption: string;
   accent: string;
   url?: string;
+  challengeUrl?: string;
 }
 
 export interface RoundScore {

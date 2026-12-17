@@ -69,10 +69,24 @@ function readRoomCodeFromUrl(): string {
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 }
 
-function makeSoloShare(result: GameResult, reward: RewardSummary, isDaily: boolean, playerName: string): SharePayload {
+function makeSoloShare(
+  result: GameResult,
+  reward: RewardSummary,
+  isDaily: boolean,
+  playerName: string,
+  seed: number,
+): SharePayload {
   const meta = GAME_BY_ID[result.gameId];
   const accuracy = result.total > 0 ? Math.round((result.correct / result.total) * 100) : 0;
   const difficultyLabel = DIFFICULTY_LABELS[result.difficulty];
+  const linkDetails = {
+    difficulty: result.difficulty,
+    score: result.score,
+    accuracy,
+    name: playerName,
+    daily: isDaily || undefined,
+    seed,
+  };
   return {
     eyebrow: `${meta.name} · ${difficultyLabel} · ${isDaily ? 'Daily challenge' : 'Solo session'}`,
     title: SHARE_TITLES[result.gameId],
@@ -80,7 +94,8 @@ function makeSoloShare(result: GameResult, reward: RewardSummary, isDaily: boole
     subtitle: `${playerName} · ${accuracy}% accuracy · +${reward.xpEarned} XP`,
     caption: `${isDaily && reward.dailyBonus > 0 ? 'Daily challenge done! ' : ''}I scored ${result.score.toLocaleString()} points in ${meta.name} (${difficultyLabel}) with ${accuracy}% accuracy on BrainBrigade. Think you can beat me?`,
     accent: meta.accent,
-    url: appUrl(),
+    url: appUrl({ result: result.gameId, ...linkDetails }),
+    challengeUrl: appUrl({ challenge: result.gameId, ...linkDetails }),
   };
 }
 
@@ -91,7 +106,7 @@ export default function App() {
   const [soloSession, setSoloSession] = useState<SoloSession | null>(null);
   const [pickerGame, setPickerGame] = useState<GameId | null>(null);
   const [lastDifficulty, setLastDifficulty] = useState<Difficulty>('normal');
-  const [lastResult, setLastResult] = useState<(SoloResultState & { playerName: string }) | null>(null);
+  const [lastResult, setLastResult] = useState<(SoloResultState & { playerName: string; seed: number }) | null>(null);
   const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
   const [pendingInvite, setPendingInvite] = useState<string>(() => readRoomCodeFromUrl());
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -229,6 +244,7 @@ export default function App() {
       reward: applied.reward,
       isDaily: soloSession.isDaily,
       playerName: profile?.name ?? 'Guest',
+      seed: soloSession.seed,
     });
     setSoloSession(null);
   };
@@ -283,7 +299,15 @@ export default function App() {
       subtitle: `${profile.name} · ${progress.streak}-day streak · ${badgeCount} badges · ${progress.sessions} sessions`,
       caption: `I’m a Level ${info.level} ${info.title} on BrainBrigade with ${progress.xp.toLocaleString()} XP, a ${progress.streak}-day streak and ${badgeCount} badges. Train your brain with me!`,
       accent: '#1F6F5C',
-      url: appUrl(),
+      url: appUrl({
+        result: 'progress',
+        name: profile.name,
+        level: info.level,
+        xp: progress.xp,
+        streak: progress.streak,
+        badges: badgeCount,
+        sessions: progress.sessions,
+      }),
     });
   };
 
@@ -385,7 +409,7 @@ export default function App() {
             setLastResult(null);
             startSolo(gameId, lastResult.result.difficulty, false);
           }}
-          onShare={() => setSharePayload(makeSoloShare(lastResult.result, lastResult.reward, lastResult.isDaily, lastResult.playerName))}
+          onShare={() => setSharePayload(makeSoloShare(lastResult.result, lastResult.reward, lastResult.isDaily, lastResult.playerName, lastResult.seed))}
           onGoRewards={() => {
             setLastResult(null);
             navigate('rewards');

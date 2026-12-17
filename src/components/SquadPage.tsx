@@ -59,7 +59,14 @@ function buildTeamShare(room: SquadRoom, round: SquadRound, myId: string): Share
     subtitle: subtitleParts.join(' · '),
     caption: `Our squad ${room.name} scored ${total} points in ${meta.name} (${difficultyLabel}) on BrainBrigade!${mine !== undefined ? ` I added ${mine.toLocaleString()}.` : ''} Can your team beat us? Join with code ${room.code}.`,
     accent: '#1F6F5C',
-    url: appUrl(room.code),
+    url: appUrl({
+      room: room.code,
+      result: 'squad',
+      game: round.gameId,
+      difficulty: round.difficulty,
+      score: round.teamScore ?? 0,
+      team: room.name,
+    }),
   };
 }
 
