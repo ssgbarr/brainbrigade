@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: brainbrigade
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: 'if [ -f source/part1.b64 ]; then cat source/part*.b64 | base64 -d | tar -xzf - -C .; fi; npm install --include=dev && npm run build'
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 24.22.1
