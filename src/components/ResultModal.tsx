@@ -1,0 +1,204 @@
+import { useEffect, useMemo, type CSSProperties } from 'react';
+import { RotateCcw, Share2, Sparkles, X } from 'lucide-react';
+import type { GameResult, Progress, RewardSummary } from '../types';
+import { BADGE_BY_ID, DIFFICULTY_LABELS, GAME_BY_ID } from '../data/games';
+import { levelInfo } from '../lib/progress';
+import { BadgeIcon, GameIcon } from './ui';
+
+const PRAISE: Record<GameResult['gameId'], [string, string]> = {
+  memory: ['Sharp recall', 'Memory on point'],
+  math: ['Number crunched', 'Quick thinking'],
+  focus: ['Laser focus', 'Eyes on the prize'],
+  sequence: ['Pattern cracked', 'Logic locked in'],
+  reaction: ['Lightning fast', 'Quick hands'],
+  words: ['Word wave ridden', 'Sharp recall'],
+};
+
+function Confetti() {
+  const pieces = useMemo(
+    () =>
+      Array.from({ length: 38 }, (_, index) => ({
+        left: Math.random() * 100,
+        delay: Math.random() * 0.45,
+        duration: 2.1 + Math.random() * 1.5,
+        color: ['#FF6B3D', '#C6E85C', '#B7A6FF', '#7CC7F2', '#FFD166', '#1F6F5C'][index % 6],
+        size: 7 + Math.random() * 8,
+        rotate: Math.random() * 360,
+        round: index % 3 === 0,
+      })),
+    [],
+  );
+
+  return (
+    <div className="confetti" aria-hidden="true">
+      {pieces.map((piece, index) => (
+        <span
+          key={index}
+          style={
+            {
+              left: `${piece.left}%`,
+              animationDelay: `${piece.delay}s`,
+              animationDuration: `${piece.duration}s`,
+              background: piece.color,
+              width: piece.size,
+              height: piece.round ? piece.size : piece.size * 0.45,
+              borderRadius: piece.round ? '50%' : 2,
+              transform: `rotate(${piece.rotate}deg)`,
+            } as CSSProperties
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
+export function ResultModal({
+  playerName,
+  result,
+  reward,
+  isDaily,
+  progress,
+  onClose,
+  onPlayAgain,
+  onShare,
+  onGoRewards,
+}: {
+  playerName: string;
+  result: GameResult;
+  reward: RewardSummary;
+  isDaily: boolean;
+  progress: Progress;
+  onClose: () => void;
+  onPlayAgain: () => void;
+  onShare: () => void;
+  onGoRewards: () => void;
+}) {
+  const meta = GAME_BY_ID[result.gameId];
+  const level = levelInfo(progress.xp);
+  const accuracy = result.total > 0 ? Math.round((result.correct / result.total) * 100) : 0;
+  const firstName = playerName.split(' ')[0] || 'Friend';
+  const praisePair = PRAISE[result.gameId];
+  const headline = accuracy >= 70 ? praisePair[0] : accuracy >= 40 ? praisePair[1] : 'Good effort';
+  const levelUp = reward.levelAfter > reward.levelBefore;
+  const missionReady = reward.missionsCompleted.length > 0;
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
+
+  return (
+    <div className="modal-backdrop result-backdrop">
+      <div className="result-modal" role="dialog" aria-modal="true" aria-labelledby="result-title">
+        <Confetti />
+        <button type="button" className="icon-btn modal-close" onClick={onClose} aria-label="Close result">
+          <X size={20} />
+        </button>
+
+        <div className="result-head">
+          <span className="result-emblem" style={{ background: meta.accent }}>
+            <GameIcon id={result.gameId} size={28} />
+          </span>
+          <span className="eyebrow">
+            {meta.name} · {isDaily ? 'Daily challenge' : `${DIFFICULTY_LABELS[result.difficulty]} session`}
+          </span>
+          <h2 id="result-title">
+            {headline}, {firstName}!
+          </h2>
+          <p>{accuracy >= 70 ? 'Strong session. Here is your haul.' : 'Every session builds the habit. Here is your haul.'}</p>
+        </div>
+
+        <div className="result-score-row">
+          <strong className="result-score">{result.score.toLocaleString()}</strong>
+          <span className="result-score-unit">/ {result.maxScore.toLocaleString()} pts</span>
+        </div>
+
+        <div className="result-stats">
+          <div>
+            <small>Correct</small>
+            <strong>
+              {result.correct}/{result.total}
+            </strong>
+          </div>
+          <div>
+            <small>Accuracy</small>
+            <strong>{accuracy}%</strong>
+          </div>
+          <div className="result-xp-stat">
+            <small>XP earned</small>
+            <strong>+{reward.xpEarned}</strong>
+          </div>
+        </div>
+
+        {reward.dailyBonus > 0 && (
+          <div className="result-bonus">
+            <Sparkles size={16} /> Daily challenge bonus included: +{reward.dailyBonus} XP
+          </div>
+        )}
+
+        {reward.difficultyBonus > 0 && (
+          <div className="result-bonus result-bonus-hard">
+            <Sparkles size={16} /> Hard mode bonus included: +{reward.difficultyBonus} XP
+          </div>
+        )}
+
+        <div className="result-xp-card">
+          <div className="result-xp-top">
+            <span>
+              Level {level.level} · {level.title}
+            </span>
+            <span>{progress.xp.toLocaleString()} XP</span>
+          </div>
+          <div className="xp-bar" aria-hidden="true">
+            <span style={{ width: `${level.pct}%` }} />
+          </div>
+          <small>
+            {levelUp
+              ? `Level up! You reached level ${level.level}.`
+              : level.toNext > 0
+                ? `${level.toNext.toLocaleString()} XP to level ${level.level + 1}`
+                : 'Top level reached.'}
+          </small>
+        </div>
+
+        {reward.newBadges.length > 0 && (
+          <div className="result-badges">
+            {reward.newBadges.map((badgeId) => {
+              const badge = BADGE_BY_ID[badgeId];
+              if (!badge) return null;
+              return (
+                <div key={badgeId} className="result-badge" style={{ background: badge.bg, color: badge.color }}>
+                  <span className="result-badge-icon">
+                    <BadgeIcon icon={badge.icon} size={20} />
+                  </span>
+                  <div>
+                    <small>New badge</small>
+                    <strong>{badge.name}</strong>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {missionReady && (
+          <button type="button" className="result-mission-link" onClick={onGoRewards}>
+            <Sparkles size={16} /> Daily mission complete. Claim your bonus XP in Rewards.
+          </button>
+        )}
+
+        <div className="result-actions">
+          <button type="button" className="btn btn-primary btn-lg" onClick={onShare}>
+            <Share2 size={18} /> Share result
+          </button>
+          <button type="button" className="btn btn-outline btn-lg" onClick={onPlayAgain}>
+            <RotateCcw size={18} /> Play again
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

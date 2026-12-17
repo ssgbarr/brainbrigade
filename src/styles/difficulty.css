@@ -1,0 +1,303 @@
+/* ---------- Start game modal ---------- */
+
+.start-backdrop {
+  z-index: 82;
+}
+
+.start-modal {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100vh - 32px);
+  padding: 28px 28px 24px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-radius: 30px;
+  background-color: var(--surface);
+  background-image:
+    radial-gradient(circle at 90% -12%, var(--start-soft), transparent 42%),
+    radial-gradient(circle at 4% 0%, rgba(255, 107, 61, 0.1), transparent 30%);
+  box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.55);
+  animation: modalPop 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.start-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-right: 34px;
+}
+
+.start-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: var(--start-accent);
+  color: var(--start-ink);
+  box-shadow: 0 10px 20px -12px rgba(27, 33, 28, 0.4);
+  transform: rotate(-4deg);
+}
+
+.start-head h2 {
+  margin: 2px 0;
+  font-family: var(--display);
+  font-size: clamp(28px, 4.5vw, 36px);
+  font-weight: 640;
+  letter-spacing: -0.03em;
+  line-height: 1.04;
+}
+
+.start-head p {
+  color: var(--ink-soft);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.start-difficulty {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 20px 0 14px;
+}
+
+.difficulty-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  background: rgba(255, 253, 248, 0.72);
+  text-align: left;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+}
+
+.difficulty-option:hover {
+  border-color: var(--line-strong);
+  background: var(--surface);
+  transform: translateY(-1px);
+}
+
+.difficulty-option.is-selected {
+  border-color: var(--start-ink);
+  background: var(--surface);
+  box-shadow: 0 12px 24px -18px rgba(0, 0, 0, 0.55);
+}
+
+.difficulty-radio {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.difficulty-option.is-selected .difficulty-radio {
+  border-color: var(--start-ink);
+}
+
+.difficulty-radio-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--start-ink);
+}
+
+.difficulty-copy {
+  display: block;
+  min-width: 0;
+}
+
+.difficulty-copy strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.difficulty-copy small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.difficulty-xp {
+  display: inline-flex;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #ffe08a;
+  color: #5a3b00;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.difficulty-detail {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--start-soft);
+}
+
+.difficulty-detail p {
+  color: var(--start-ink);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.difficulty-detail ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.difficulty-detail li {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(255, 253, 248, 0.78);
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.start-actions {
+  margin-top: 18px;
+}
+
+/* ---------- Squad difficulty picker ---------- */
+
+.squad-difficulty {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface-2);
+}
+
+.squad-difficulty-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 10px;
+}
+
+.squad-difficulty-head small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.difficulty-segment {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(27, 33, 28, 0.07);
+}
+
+.difficulty-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 800;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.difficulty-seg:hover:not(:disabled) {
+  background: rgba(255, 253, 248, 0.8);
+}
+
+.difficulty-seg.is-selected,
+.difficulty-seg.is-selected:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.difficulty-seg:disabled:not(.is-selected) {
+  opacity: 0.55;
+}
+
+.difficulty-seg em {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #ffe08a;
+  color: #5a3b00;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.difficulty-detail-inline {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+/* ---------- Hard mode bonus ---------- */
+
+.result-bonus-hard {
+  background: #fff0c2;
+  color: #5a3b00;
+}
+
+@media (max-width: 560px) {
+  .start-modal {
+    padding: 24px 18px 18px;
+    border-radius: 26px;
+  }
+
+  .start-difficulty {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .difficulty-option {
+    padding: 10px 12px;
+  }
+
+  .difficulty-copy {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .difficulty-copy small {
+    margin-top: 0;
+  }
+}
